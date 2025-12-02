@@ -1,0 +1,138 @@
+// ---------------------------
+// DATASOURCE Y GENERATOR
+// ---------------------------
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+// ---------------------------
+// MODELS
+// ---------------------------
+
+// USUARIOS DEL SISTEMA
+model User {
+  id       String @id @default(uuid())
+  name     String
+  email    String @unique
+  password String
+  role     String // sin enum
+
+  // relaciones
+  assignedTables Table[]       @relation("UserAssignedTables")
+  orders         Order[]       @relation("UserOrders")
+  reservations   Reservation[] // creadas por él
+  tableGroups    TableGroup[] // grupos creados por él
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// SALONES DEL RESTAURANTE
+model Room {
+  id    String @id @default(uuid())
+  name  String
+  floor Int
+  type  String // sin enum
+
+  tables       Table[]
+  reservations Reservation[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// PLANO O CONFIGURACIÓN DE MESA
+model TableTemplate {
+  id    String @id @default(uuid())
+  name  String
+  shape String // sin enum: circle, square, rectangle
+  seats Int
+
+  tables Table[] // relación inversa de Table.template
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// MESA FÍSICA
+model Table {
+  id     String @id @default(uuid())
+  name   String
+  number Int
+  status String // sin enum: free, occupied, cleaning
+
+  // foreign keys
+  roomId       String
+  templateId   String?
+  assignedToId String?
+
+  // relaciones
+  room       Room           @relation(fields: [roomId], references: [id])
+  template   TableTemplate? @relation(fields: [templateId], references: [id])
+  assignedTo User?          @relation("UserAssignedTables", fields: [assignedToId], references: [id])
+
+  groups TableGroup[] @relation("GroupTables")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// GRUPOS DE MESAS (para juntar mesas)
+model TableGroup {
+  id   String  @id @default(uuid())
+  name String?
+
+  // foreign keys
+  createdById String?
+
+  // relaciones
+  createdBy User? @relation(fields: [createdById], references: [id])
+
+  tables Table[] @relation("GroupTables")
+  orders Order[] @relation("GroupOrders")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// PEDIDOS DE UNA MESA O GRUPO DE MESAS
+model Order {
+  id     String @id @default(uuid())
+  status String // sin enum
+
+  // foreign keys
+  groupId     String
+  createdById String?
+
+  // relaciones
+  group     TableGroup @relation("GroupOrders", fields: [groupId], references: [id])
+  createdBy User?      @relation("UserOrders", fields: [createdById], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// RESERVAS
+model Reservation {
+  id     String   @id @default(uuid())
+  name   String
+  phone  String?
+  date   DateTime
+  guests Int
+  status String // sin enum
+
+  preferRoomId String?
+  createdById  String?
+
+  // relaciones
+  preferRoom Room? @relation(fields: [preferRoomId], references: [id])
+  createdBy  User? @relation(fields: [createdById], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
